@@ -216,7 +216,7 @@
         ]
     },
     "custom/recorder": {
-        "exec-if": "test -f /tmp/waybar_recorder",
+        "exec-if": "pgrep -f '^gpu-screen-recorder'",
         "return-type": "json",
         "interval": "once",
         "signal": 1,

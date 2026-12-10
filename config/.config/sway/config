@@ -147,24 +147,31 @@ bindsym $mod+v exec cliphist list | rofi -dmenu -p "Clipboard" | cliphist decode
 #
 # Screenshot
 #
+# (clipboard)
 bindsym Print exec sh -c 'grim -g "$(slurp)" - | wl-copy && notify-send -i camera-photo "Screenshot" "Copied to clipboard"'
 #
-bindsym $mod+Print exec sh -c 'FILE="$HOME/Pictures/screenshots/$(date +"%Y-%m-%d_%H-%M-%S").png" && \
-    grim -g "$(slurp)" "$FILE" && \
+# (full screen saved)
+bindsym $mod+Print exec sh -c \
+    'mkdir -p ~/Pictures/screenshots && \
+    FILE="$HOME/Pictures/screenshots/$(date +"%Y-%m-%d_%H-%M-%S").png" && \
+    grim -o "$(swaymsg -t get_outputs -p | grep "^Output .* (focused)" | cut -d" " -f2)" "$FILE" && \
     notify-send -i "$FILE" "Screenshot" "Saved in ~/Pictures/screenshots"'
 #
 # Screen recording
 #
-bindsym $mod+Shift+c exec sh -c 'killall -SIGUSR1 gpu-screen-recorder &&\
-    notify-send -i media-tape "Clip" "Saved in ~/Videos/Clips"'
-
-#
-bindsym $mod+Shift+r exec sh -c 'if [ $(find ~/Videos/recordings -type f -mmin -0.1 | wc -l) -gt 0 ];\
-    then pkill -SIGRTMIN -f "^gpu-screen-recorder" && notify-send -i camera-video "Recording" "Saved in ~/Videos/recordings";\
-    else pkill -SIGRTMIN -f "^gpu-screen-recorder"; fi;\
-    [ -f /tmp/waybar_recorder ] && rm /tmp/waybar_recorder || touch /tmp/waybar_recorder; pkill -RTMIN+1 waybar'
+bindsym $mod+Shift+r exec sh -c 'if pgrep -f "^gpu-screen-recorder" >/dev/null; then \
+        pkill -SIGINT -f "^gpu-screen-recorder" && \
+        while pgrep -f "^gpu-screen-recorder" >/dev/null; do sleep 0.1; done && \
+        notify-send -i camera-video "Recording" "Saved in ~/Videos/recordings"; \
+    else \
+        mkdir -p ~/Videos/recordings && \
+        (gpu-screen-recorder -w "$(swaymsg -t get_outputs -p | grep "^Output .* (focused)" | cut -d" " -f2)" -s 1920x1080 -f 60 -a "default_output|default_input" -o ~/Videos/recordings/$(date +%Y-%m-%d_%H-%M-%S).mp4 || { pkill -RTMIN+1 waybar; notify-send -u critical "Recording Failed" "gpu-screen-recorder exited with an error"; }) & \
+        sleep 0.2; \
+    fi; \
+    pkill -RTMIN+1 waybar'
 #
 # Wallpaper selector
+#
 bindsym $mod+Shift+w exec WP=$(zenity --file-selection --filename="$HOME/dotfiles-nord/wallpapers/") && printf "%s" "$WP" > "$HOME/.config/sway/current-wallpaper" && awww img "$WP" -t wave --transition-fps 60 --transition-angle 15
 #
 
@@ -204,9 +211,6 @@ exec --no-startup-id /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
 
 # Udiskie (automatic mount)
 exec udiskie --tray --notify
-
-# Start replay buffer
-exec gpu-screen-recorder -w screen -f 60 -a "default_output|default_input" -r 60 -c mp4 -o ~/Videos/clips -ro ~/Videos/recordings
 
 ### Floating windows
 #
